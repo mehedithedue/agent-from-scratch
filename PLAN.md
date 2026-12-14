@@ -4,7 +4,7 @@ Build this repository one milestone at a time. Finish the "Done when" check, upd
 
 The private learning scripts already explored these ideas in draft form. This plan is the polished version: one package, tests on the deterministic parts, a synthetic corpus you can publish, and a README that matches the tree.
 
-Milestone 0 is already in the tree. Start at milestone 1.
+Milestone 0 is already in the tree. Start at milestone 0.5.
 
 ## How to work a milestone
 
@@ -20,7 +20,7 @@ Milestone 0 is already in the tree. Start at milestone 1.
 - Secrets stay in `.env`. No API key in source, tests, or traces.
 - The same embedding model encodes the handbook and the question. Two models with the same vector length are not interchangeable.
 - Cosine similarity is the ranking. A PCA plot is a 2D picture for a human. Save it with `savefig`. Do not rank by the 2D coordinates.
-- Chroma's cosine space returns a distance. Lower means closer. Say which number you are printing.
+- pgvector's cosine distance operator (`<=>`) returns a distance. Lower means closer. Say which number you are printing.
 - Tool failures return a string the model can read. Today that string is JSON `{"error": "..."}`.
 - Default tests must pass with no API key and no network.
 - The handbook in this repo is a short synthetic policy you write, with the same shape as the draft (section ids, labels, body text). Do not commit the draft DOCX.
@@ -29,30 +29,39 @@ Milestone 0 is already in the tree. Start at milestone 1.
 
 One employee-policy assistant:
 
-1. Ingest a synthetic handbook into chunks with section metadata.
+1. Ingest a synthetic handbook into chunks with section metadata, stored in Postgres with pgvector.
 2. Retrieve with semantic search, BM25, a metadata lookup, or all three fused.
 3. Choose the retrieval mode with rules, or with a supervisor call that skips the model when the rules are already sure.
-4. Answer from the retrieved text and cite the section, or say the sources do not contain the answer.
+4. Answer from the retrieved text and cite the section, or say the sources do not contain the answer. Return that as a validated Pydantic model (`answer`, `citations`, `abstained`).
 5. Expose retrieval as a tool on the loop that already exists.
 6. Add one read-only SQL tool whose query cannot see another user's rows.
 7. Record route, tool calls, tokens, latency, and an estimated cost.
 8. Keep regression tests for empty retrieval, bad tool arguments, a path outside `--root`, a wrong user id, and a chunk that tries to override the instructions.
+9. Expose `search_policy` and `query_account` as an MCP server, and run the loop as an MCP client that discovers those tools.
+10. Rebuild the same agent in LangGraph, trace it with Langfuse, and compare it with the raw loop on the same eval set.
 
 ```mermaid
-flowchart LR
-  Q[Question] --> L[Agent loop]
-  L --> R{Router}
-  R --> S[Semantic]
-  R --> K[BM25]
-  R --> M[Metadata]
-  R --> H[Hybrid RRF]
-  S --> A[Answer with citations]
-  K --> A
-  M --> A
-  H --> A
-  L --> SQL[Read-only SQL]
-  L --> T[Local trace]
+flowchart TD
+  Q[Question] --> F[FastAPI]
+  F --> L[Agent loop]
+  L --> SP[search_policy]
+  L --> QA["query_account\nread-only SQLite"]
+  L --> Sess[Session]
+  L --> Tr[JSONL trace]
+  SP --> R{"Router\nrules / supervisor"}
+  R --> Sem["Semantic\npgvector"]
+  R --> Bm[BM25]
+  R --> Meta[Metadata]
+  R --> Hyb[Hybrid RRF]
+  Sem --> A[Answer with citations]
+  Bm --> A
+  Meta --> A
+  Hyb --> A
+  MCP["MCP server\nexposes the tools"] --- SP
+  MCP --- QA
 ```
+
+The CLI stays in front of the loop as well. FastAPI is milestone 14. Milestone 17 rebuilds this flow in LangGraph and compares it with the raw loop on the milestone 7 eval set. The raw loop stays. The README roadmap says what exists today.
 
 ## Milestone 0 — Tool loop
 
@@ -69,9 +78,20 @@ Already in `src/agent_from_scratch/`:
 
 Leave this loop in place. Later milestones add modules and register new tools. They do not replace `run_turn`.
 
-## Milestone 1 — Chunking
+## Milestone 0.5 — Repo hygiene
 
 **Status:** next.
+
+- Add an MIT `LICENSE` file.
+- GitHub Actions runs `pytest` on push.
+- When that run is green, put the CI badge on the README. Until the workflow file exists, the README has no CI badge.
+- Replace the README license line once `LICENSE` is in the tree.
+
+**Done when:** the Actions badge on the README is green.
+
+## Milestone 1 — Chunking
+
+**Status:** planned.
 
 A handbook search can only return the pieces you stored. This milestone makes those pieces, with tests, before any model is involved.
 
@@ -113,14 +133,16 @@ Turn milestone 1 and 2 into a small RAG path on the synthetic handbook.
 - Write the handbook as Markdown in `data/handbook/` (you create this). Use clear sections so later milestones can attach ids. A few pages is enough: leave, attendance, remote work, security.
 - Chunk with the sentence-aware splitter (start around 1,000 characters and overlap 150; keep them as arguments).
 - Embed with MiniLM so this milestone runs without an API key.
-- Persist in Chroma with cosine space. Store chunk id, text, and a page or section label.
-- Rebuild by deleting and recreating the collection, and record `embedding_model` and a schema version on the collection metadata so a later model change cannot silently mix vectors.
+- Persist in Postgres with pgvector, started from Docker. Store chunk id, text, and a page or section label in columns or JSONB. Rank with the cosine distance operator (`<=>`): lower means closer. Create an HNSW index on the embedding column.
+- Load the index from a function. Importing the package must not connect to Postgres.
+- Rebuild by clearing the chunk table and reinserting. Record `embedding_model` and a schema version so a later model change cannot silently mix vectors.
 - Retrieve top-k, print each hit with its distance, and build a prompt that answers only from those excerpts. If nothing is retrieved, do not call the chat model. Say the handbook does not contain an answer.
 - Citations name the section label you stored.
+- Return the answer as a validated Pydantic model with fields `answer`, `citations`, and `abstained`. Empty retrieval sets `abstained`.
 
-Chat completion stays on the existing xAI client. Retrieval itself must have an offline test: given a fake vector store, the retriever returns the closest ids in order.
+Chat completion stays on the existing xAI client. Retrieval tests use in-memory records, not the database: the retriever returns the closest ids in order.
 
-**Done when:** you can reindex from a clean directory, ask one leave question, and see the retrieved chunk printed above the answer. `pytest` still needs no key.
+**Done when:** you can reindex from a clean directory, ask one leave question, and see the retrieved chunk printed above the validated answer. `pytest` still needs no key and does not open Postgres.
 
 ## Milestone 4 — Metadata on each chunk
 
@@ -138,10 +160,12 @@ Under a subsection, allow lines the indexer understands:
 - `SEARCH_LABELS:` comma or semicolon separated
 - `SEARCH_TERMS:` semicolon separated
 
+Write these fields onto the Postgres row from milestone 3, as columns or JSONB. Parsing tests use a fixture string and do not open the database.
+
 For each chunk, store:
 
 - `section_id`, `section_title`, `subsection_id`, `subsection_title`
-- `section_labels`, `search_labels`, `search_terms` as single strings (Chroma metadata values are scalars)
+- `section_labels`, `search_labels`, `search_terms` as single strings (columns or JSONB)
 - `source_page` or an equivalent section locator
 - `chunk_in_subsection`
 - one boolean `label_<name>` field per label, with non-alphanumeric characters folded to `_`
@@ -161,9 +185,9 @@ Ids look like `HR-06.02-001`. Parsing tests cover a subsection that appears befo
 
 ## Milestone 5 — Four ways to retrieve
 
-Implement these as separate functions that share one record list. The draft lived in one long script. Here they are a module, `retrieval.py`, with the index loaded by a function, not at import time.
+Implement these as separate functions that share one record list. The draft lived in one long script. Here they are a module, `retrieval.py`, with the index loaded by a function, not at import time. That function opens Postgres. Tests never do. The database path uses the cosine distance operator and the HNSW index from milestone 3.
 
-1. **Semantic.** Embed the question with the same model, query Chroma, return id, text, metadata, distance, `retrieval_method="semantic"`.
+1. **Semantic.** Embed the question with the same model, query pgvector with the cosine distance operator, return id, text, metadata, distance, `retrieval_method="semantic"`.
 2. **Keyword (BM25).** Dependency-free. `k1=1.5`, `b=0.75`. Tokenizer: `[a-z0-9]+` and Bangla block `[\u0980-\u09FF]+`, lowercased. IDF as in the draft: `log(1 + (n - df + 0.5) / (df + 0.5))`. Drop scores at or below 0. Return `bm25_score`.
 3. **Metadata.** Scan stored metadata. Score matches using the draft weights so the tests can lock them:
    - subsection id named in the question: +100
@@ -175,7 +199,7 @@ Implement these as separate functions that share one record list. The draft live
    - Keep `metadata_matches` as a list of reasons. Return nothing when the score is 0.
 4. **Hybrid.** Run the three methods. Fuse with reciprocal rank fusion, `RRF_K = 60`: each hit adds `1 / (60 + rank)` where rank starts at 1. A chunk found by more than one method keeps one row, a summed `rrf_score`, and the list of methods. Also keep `semantic_distance`, `bm25_score`, and `metadata_score` when that method produced them. Candidate count before the cut is `max(top_k * 4, 12)`. Default `top_k` is 4.
 
-Tests use a handful of in-memory records, not Chroma and not MiniLM: BM25 ranks an exact rare token first; metadata ranks `HR-06.02` above a vague mention; RRF prefers a chunk that appears in more than one list.
+Tests use a handful of in-memory records, not the database and not MiniLM: BM25 ranks an exact rare token first; metadata ranks `HR-06.02` above a vague mention; RRF prefers a chunk that appears in more than one list.
 
 **Done when:** those three tests pass, and a manual run can print one question four times (`semantic`, `keyword`, `metadata`, `hybrid`) with the scores above.
 
@@ -294,18 +318,50 @@ Add fixtures, not a new feature list.
 
 **Done when:** these are pytest cases and they pass offline.
 
-## Milestone 14 — HTTP API and CI
+## Milestone 14 — HTTP API
 
 After the library behaves, add a thin API:
 
 - `GET /health` returns ok without calling a model.
 - `POST /ask` accepts a question and a session id, calls `run_turn`, and returns the answer, the route, and the citation ids.
 - The model client is injected. Tests use the scripted conversation.
-- GitHub Actions runs `pytest` on push.
+- GitHub Actions already runs `pytest` on push (milestone 0.5). The health and ask tests join that workflow.
 
-Streaming and a second provider client can wait until this endpoint is green. Prompt caching measurements go in the README table only after a before/after run.
+Streaming can wait until this endpoint is green. A second provider is milestone 16. Prompt caching measurements go in the README table only after a before/after run.
 
 **Done when:** the health and ask tests pass in CI, and the README quickstart still describes the CLI.
+
+## Milestone 15 — MCP
+
+Serve the tools the loop already runs. MCP is how a client discovers them.
+
+- An MCP server exposes `search_policy` and `query_account`. Argument schemas match the in-process tools. The schema still does not grant permission: the handlers keep the milestone 8 and 9 checks.
+- The loop discovers those two tools from the server and registers them for `run_turn`. `run_turn` does not grow a second loop.
+- `calculate`, `list_directory`, and `read_file` stay on `builtin_tools`. They are not part of this server.
+- A missing server or an unknown tool name still returns JSON `{"error": "..."}`.
+
+**Done when:** an offline test discovers `search_policy` and `query_account` and one scripted `run_turn` invokes a discovered tool. No API key and no network.
+
+## Milestone 16 — Second provider
+
+`xai.py` stays the xAI adapter. Add a Claude adapter with the same four methods: `add_user`, `sample`, `add_response`, `add_tool_result`.
+
+- Map `tool_use` to `ToolCall`, send `tool_result` with the tool-use id, and stop when the response is end of turn.
+- The loop imports neither SDK. Tests pass a scripted conversation, same as today.
+- The API key stays in `.env`, same rule as `XAI_API_KEY`.
+- Run the milestone 7 eval set once on each adapter. Put the numbers in the README provider table only after that run. Leave the cells TBD until then.
+
+**Done when:** the scripted Claude conversation passes the loop tests offline, and the README provider table is filled from one eval run on each adapter.
+
+## Milestone 17 — Framework comparison
+
+Rebuild this agent in LangGraph. Trace that path with Langfuse. Keep `run_turn`.
+
+- Same tools, same handbook index, same `evals/questions.jsonl` as milestone 7.
+- Run the eval set on the raw loop and on the LangGraph graph.
+- Write down what the framework takes over from `run_turn` and what you can no longer see in one function. The JSONL trace from milestone 12 stays the record that needs no Langfuse account.
+
+**Done when:** both paths have been run on the milestone 7 set, the README comparison table uses those numbers, and the write-up is in the README.
 
 ## What not to bring over from the drafts
 
@@ -322,10 +378,12 @@ Streaming and a second provider client can wait until this endpoint is green. Pr
 A reviewer should be able to:
 
 1. Install from `pyproject.toml` and run `pytest` with no key.
-2. Read the README and see milestone 0 through 14 with an honest status.
+2. Read the README and see milestone 0 through 17 with an honest status.
 3. Index the synthetic handbook and ask a leave question.
 4. See which router ran and which chunks came back.
 5. Open one JSONL trace and find tokens and tool names.
 6. Read the failure tests and see the deny paths.
+7. Discover `search_policy` and `query_account` from the MCP server.
+8. Read the LangGraph comparison, measured on the milestone 7 eval set.
 
 That is the portfolio piece. The learning workspace can stay private.

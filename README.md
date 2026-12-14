@@ -1,18 +1,56 @@
 # agent-from-scratch
 
-An LLM agent loop written in plain Python, with no framework, so the control flow stays in one file.
+A hand-written tool loop on the xAI SDK. The employee-policy assistant around it is planned.
 
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB)
 
-## Why this exists
+## What this is
 
-A question that becomes a SQL statement needs a harness around the model. The schema has to be retrieved, the statement has to stay inside a read-only role, the stable prompt prefix should be cacheable, and the call should leave a trace with a cost. This repository is that harness, built from the loop up. Dependencies are the xAI SDK and pytest. The loop is in the tree. [PLAN.md](PLAN.md) is the rest of the order: retrieval and routing, then evaluation, cost logs, and an API.
+I'm Mehedi Hasan, a backend engineer with 8 years in PHP/Laravel, Node.js/TypeScript, Python, and Java. I shipped a production LLM text-to-SQL assistant (tool calling, schema retrieval, SQL guardrails, prompt caching, audit and cost tracking). This repo rebuilds that kind of harness in public, from first principles, starting from the tool loop in `loop.py`. The employee-policy assistant on the roadmap is the target, and it is not in the tree yet.
 
-## How it works
+## Principles
+
+Rules for every milestone. The embedding and retrieval rules apply when those milestones are built.
+
+- The model proposes. Python executes.
+- A JSON schema describes arguments. It does not grant permission.
+- Secrets stay in `.env`.
+- The same embedding model encodes documents and questions.
+- Cosine similarity is the ranking. A PCA plot is only a picture.
+- Tool failures return a JSON error string the model can read.
+- Default tests pass with no API key and no network.
+- No measured number goes in this README until a real run produced it.
+
+## Where it's going
+
+```mermaid
+flowchart TD
+  Q[Question] --> F[FastAPI]
+  F --> L[Agent loop]
+  L --> SP[search_policy]
+  L --> QA["query_account\nread-only SQLite"]
+  L --> Sess[Session]
+  L --> Tr[JSONL trace]
+  SP --> R{"Router\nrules / supervisor"}
+  R --> Sem["Semantic\npgvector"]
+  R --> Bm[BM25]
+  R --> Meta[Metadata]
+  R --> Hyb[Hybrid RRF]
+  Sem --> A[Answer with citations]
+  Bm --> A
+  Meta --> A
+  Hyb --> A
+  MCP["MCP server\nexposes the tools"] --- SP
+  MCP --- QA
+```
+
+Target architecture. The [Roadmap](#roadmap) shows what exists today. The CLI in the quickstart stays; FastAPI is milestone 14.
+
+## How the loop works
 
 The model does not run tools. It returns tool calls. `run_turn` in `loop.py` runs each client-side call and sends the result back with that call's id. The next model request includes the result. The turn ends when a response has no client-side tool calls, and the loop returns the response text.
 
-The build order from here is [PLAN.md](PLAN.md). [PROMPT.md](PROMPT.md) is what to paste when starting the next milestone. The plan keeps this loop and adds the rest of the harness in order: chunking, embeddings, retrieval, routing, evaluation, domain tools, cost, and security cases.
+The build order from here is the roadmap below. Behavior lists are in [PLAN.md](PLAN.md). [PROMPT.md](PROMPT.md) is what to paste when starting the next milestone. The plan keeps this loop and adds the rest around it: chunking, embeddings, retrieval, routing, evaluation, domain tools, cost, security cases, an HTTP API, MCP, a second provider, and a LangGraph comparison.
 
 On the Claude Messages API the same idea is a `tool_use` block, a `tool_result` carrying `tool_use_id`, and a stop when `stop_reason == "end_turn"`. That client is not in this tree. The code that runs today calls Grok through the xAI SDK (`xai.py`). `XaiConversation.sample` keeps calls whose type is `client_side_tool`, and `add_tool_result` sends `tool_result(..., tool_call_id=...)`.
 
@@ -38,7 +76,9 @@ If the model is still requesting tools after `max_steps` calls (default 8), the 
 
 The loop works against `grok-4.7`. Tools are `calculate`, `list_directory`, and `read_file`. `calculate` evaluates arithmetic by walking an `ast` tree. The file tools resolve paths and refuse anything outside `--root`. `read_file` returns at most 20,000 characters and sets `truncated` when it cuts the file. Unknown tools, bad JSON, and exceptions from a handler come back as JSON `{"error": "..."}`, not as an `is_error` flag. There is no `get_time` tool, no per-tool timeout, and no dump of the raw HTTP request. `pytest` covers the calculator, the path check, and the loop with a scripted conversation. Those tests do not call the API.
 
-Milestone 0 (this loop) is in the tree. The next milestone is chunking. Later milestones are listed in [PLAN.md](PLAN.md). Nothing after the loop is in the package yet.
+Milestone 0 (this loop) is in the tree. Dependencies are the xAI SDK and pytest. The next milestone is 0.5, repo hygiene. Nothing after the loop is in the package yet.
+
+The loop, the ast calculator, and stderr lines for each tool call exist. A second provider client, per-tool timeouts, and an `is_error` field on tool results do not. The second provider is milestone 16. Per-tool timeouts and an `is_error` field are not on the roadmap.
 
 ## Quickstart
 
@@ -103,46 +143,79 @@ Each user message gets at most `max_steps` model calls, 8 unless you pass `--max
 
 Detail, behavior lists, and the "done when" check for each row are in [PLAN.md](PLAN.md). Status here is what the tree contains today.
 
-| Milestone | What it adds | Status |
-| --- | --- | --- |
-| 0. Tool loop | xAI adapter, `calculate`, file tools inside `--root`, `max_steps`, offline tests | Done |
-| 1. Chunking | Fixed size, overlap, sentence boundaries, heading hierarchy | Next |
-| 2. Embeddings | Local 384-d vectors, cosine ranking, PCA figure saved to disk | Planned |
-| 3. Grounded answers | Index a synthetic handbook, cite sources, abstain when retrieval is empty | Planned |
-| 4. Metadata index | Section ids, labels, search terms, idempotent reindex | Planned |
-| 5. Hybrid retrieval | Semantic, BM25, metadata lookup, reciprocal rank fusion | Planned |
-| 6. Query routing | Rule router and a supervisor router with a rule fast path | Planned |
-| 7. Evaluation | Question set, Recall@k, route checks, saved failures | Planned |
-| 8. Policy tool | `search_policy` on the existing loop | Planned |
-| 9. SQL tool | Read-only SQLite, parameterized queries, per-user scope | Planned |
-| 10. Session state | Per-session memory, no process-global agent state | Planned |
-| 11. Specialist router | Optional extra model call, recorded against the one-loop baseline | Planned |
-| 12. Cost and traces | Usage, estimated USD, local JSONL trace, redaction | Planned |
-| 13. Failure cases | Injection text in a chunk, bad tool args, wrong user, timeout after a read | Planned |
-| 14. HTTP API | `POST /ask`, health check, fake-model tests, CI | Planned |
-
-The loop, the ast calculator, and stderr lines for each tool call exist. A second provider client, per-tool timeouts, and an `is_error` field on tool results do not. Those land in milestone 13's error shape and milestone 14's API, unless a milestone needs a smaller piece sooner. The pytest suite covers the current loop and tools.
+| # | Milestone | What it adds | Skills it shows | Status |
+| --- | --- | --- | --- | --- |
+| 0 | Tool loop | xAI adapter, `calculate` (ast), file tools inside `--root`, `max_steps`, JSON tool errors, offline tests | LLM tool calling, safe evaluation, testing | ✅ Done |
+| 0.5 | Repo hygiene | MIT LICENSE, GitHub Actions running `pytest` on push | CI | 🚧 Next |
+| 1 | Chunking | Fixed size, overlap, sentence-aware window, heading hierarchy with parent headings | Text processing, edge-case tests | ⬜ Planned |
+| 2 | Embeddings | Local all-MiniLM-L6-v2 (384-d), cosine ranking, PCA figure saved to disk | Embeddings, vector similarity | ⬜ Planned |
+| 3 | Index and grounded answer | Synthetic handbook in `data/handbook/`, chunks persisted in **Postgres + pgvector (Docker)** with the embedding model and schema version recorded, top-k retrieval, answers only from retrieved excerpts with section citations, no model call when retrieval is empty. The answer is a validated **Pydantic** model (`answer`, `citations`, `abstained`) | RAG, PostgreSQL, pgvector, structured output | ⬜ Planned |
+| 4 | Metadata on each chunk | Section and subsection ids like `HR-06.02`, search labels and terms, hierarchy included in embedded text, idempotent reindex with no stale ids | Document modeling | ⬜ Planned |
+| 5 | Four ways to retrieve | Semantic (pgvector), hand-written BM25 (k1=1.5, b=0.75, no library), weighted metadata lookup, and hybrid Reciprocal Rank Fusion (k=60) | Hybrid search, ranking | ⬜ Planned |
+| 6 | Choose a retrieval mode | Rule router built from the index vocabulary, plus a supervisor model call with a rules fast path and rule fallback on bad JSON | Routing, cost control | ⬜ Planned |
+| 7 | Evaluation | `evals/questions.jsonl` (20 to 50 rows, tagged), Recall@k, route match, abstain checks, saved failures | Retrieval evals | ⬜ Planned |
+| 8 | Policy search as a tool | `search_policy` on the existing `ToolRegistry`, no second loop | Tool design | ⬜ Planned |
+| 9 | Read-only account tool | Synthetic banking schema in SQLite, `query_account` with fixed parameterized operations. The application sets the customer id. The model never sends SQL or chooses whose rows to read | SQL safety, authorization | ⬜ Planned |
+| 10 | Session state | A `Session` object per CLI session or API request, no module-level globals, isolation test | State management | ⬜ Planned |
+| 11 | Specialist router | Optional, behind a flag. One supervisor call picks from an allowlist, measured against the single loop | Multi-agent trade-offs | ⬜ Planned |
+| 12 | Cost and traces | Usage per call, estimated USD from a dated price table (null when unknown), latency, local JSONL trace with redaction, prompt-caching before and after when the provider reports cached tokens | Observability, cost optimization | ⬜ Planned |
+| 13 | Failure cases | Prompt-injection text in a retrieved chunk, `calculate("1/0")` and `__import__`, `../.env` outside root, another customer's id, empty retrieval, and a raising tool. All of these are offline pytest cases | AI security testing | ⬜ Planned |
+| 14 | HTTP API | FastAPI `GET /health`, `POST /ask` (question and session id return answer, route, and citation ids), injected model client, scripted-model tests in CI. Streaming comes after that is green | FastAPI, API design | ⬜ Planned |
+| 15 | MCP | Expose `search_policy` and `query_account` as an MCP server. The loop becomes an MCP client that discovers tools dynamically | Model Context Protocol | ⬜ Planned |
+| 16 | Second provider | A Claude adapter behind the same four-method interface as `xai.py`. Evals run on both | Provider abstraction, model comparison | ⬜ Planned |
+| 17 | Framework comparison | The same agent rebuilt in LangGraph with Langfuse tracing, measured against the raw loop on the milestone 7 eval set, with a write-up of what the framework gives and hides | LangGraph, LangChain ecosystem, Langfuse | ⬜ Planned |
 
 ## Results
 
-No measurements yet. Fill the cells from real runs in milestones 7 and 12. Leave a cell as TBD until that run exists.
+No measurements yet. Fill a cell from a real run for that milestone. Leave it TBD until that run exists.
 
-### Caching
+### Embedding rank
 
-| | Input tokens | Output tokens | Cache read tokens | Cache write tokens | Latency p50 | Latency p95 | Cost USD |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Before caching | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) |
-| After caching | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) |
+| | Top cosine score |
+| --- | --- |
+| Leave question | TBD (Milestone 2) |
 
-### Eval accuracy
+### Retrieval
 
-Retrieval first (milestone 7): Recall@k and whether the router picked the expected mode. Answer and SQL checks come after those tools exist. Model ids go in the table only after a real run.
+| | Recall@5 | Route match | Abstain rate |
+| --- | --- | --- | --- |
+| Eval set | TBD (Milestone 7) | TBD (Milestone 7) | TBD (Milestone 7) |
 
-| | Recall@5 | Route match | Abstain on unanswerable | Tokens | Latency | Cost USD |
+### Specialist router vs single loop
+
+| | Model calls |
+| --- | --- |
+| Single loop | TBD (Milestone 11) |
+| Specialist router | TBD (Milestone 11) |
+
+### Cost and caching
+
+| | Input tokens | Output tokens | Cached tokens | Latency p50 | Latency p95 | USD |
 | --- | --- | --- | --- | --- | --- | --- |
-| Run 1 | TBD (Milestone 7) | TBD (Milestone 7) | TBD (Milestone 7) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) |
+| Before caching | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) |
+| After caching | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) | TBD (Milestone 12) |
+
+### Provider comparison
+
+Same milestone 7 metrics, one run per provider.
+
+| | Recall@5 | Route match | Abstain rate |
+| --- | --- | --- | --- |
+| xAI | TBD (Milestone 16) | TBD (Milestone 16) | TBD (Milestone 16) |
+| Claude | TBD (Milestone 16) | TBD (Milestone 16) | TBD (Milestone 16) |
+
+### Raw loop vs LangGraph
+
+Same milestone 7 metrics. The write-up of what LangGraph gives and hides is also TBD (Milestone 17).
+
+| | Recall@5 | Route match | Abstain rate |
+| --- | --- | --- | --- |
+| Raw loop | TBD (Milestone 17) | TBD (Milestone 17) | TBD (Milestone 17) |
+| LangGraph | TBD (Milestone 17) | TBD (Milestone 17) | TBD (Milestone 17) |
 
 ## Project structure
+
+Files in the tree today. Virtualenv, caches, and `.env` are gitignored.
 
 ```text
 .
@@ -165,10 +238,6 @@ Retrieval first (milestone 7): Recall@k and whether the router picked the expect
     └── test_tools.py
 ```
 
-## Related work
-
-Retrieval, routing, the SQL tool, and the API stay in this repository, in the order in [PLAN.md](PLAN.md). A separate repo is only worth adding after this one has a measured baseline to compare against. There is no public link to add until that repo exists.
-
 ## License
 
-There is no `LICENSE` file. Add one before this repo is public.
+License: TBD (Milestone 0.5).
