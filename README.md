@@ -6,7 +6,7 @@ A hand-written tool loop on the xAI SDK. The employee-policy assistant around it
 
 ## What this is
 
-I'm Mehedi Hasan, a backend engineer with 8 years in PHP/Laravel, Node.js/TypeScript, Python, and Java. I shipped a production LLM text-to-SQL assistant (tool calling, schema retrieval, SQL guardrails, prompt caching, audit and cost tracking). This repo rebuilds that kind of harness in public, from first principles, starting from the tool loop in `loop.py`. The employee-policy assistant on the roadmap is the target, and it is not in the tree yet.
+A policy question needs a cited handbook section, or an abstention when the handbook has nothing on it, and an account lookup can read only the session's own customer. The approach is a hand-written tool loop on the xAI SDK, with no framework, so retrieval, routing, tools, safety, cost, and evals stay visible and tested. Only the loop in `loop.py` is in the tree today; MCP, a second provider, and a LangGraph comparison on the same evals are planned.
 
 ## Principles
 
@@ -107,7 +107,7 @@ tool calculate -> {"expression": "(2 + 3) * 4", "value": 20}
 step 1/8 called 1 tool(s)
 ```
 
-The model's own text is printed on stdout. I have not pasted a live run here.
+The model's own text is printed on stdout. No live run is pasted here.
 
 <!-- paste real trace output here -->
 
