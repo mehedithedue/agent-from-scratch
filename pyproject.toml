@@ -11,6 +11,8 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
+    "openai>=1.0",
+    "python-dotenv>=1.0",
 ]
 
 [project.scripts]
