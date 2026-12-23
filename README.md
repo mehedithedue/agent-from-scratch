@@ -3,6 +3,7 @@
 A hand-written tool loop on the xAI SDK. The employee-policy assistant around it is planned.
 
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB)
+![CI](https://github.com/mehedithedue/agent-from-scratch/actions/workflows/ci.yml/badge.svg)
 
 ## What this is
 
@@ -220,7 +221,11 @@ Files in the tree today. Virtualenv, caches, and `.env` are gitignored.
 ```text
 .
 ├── .env.example
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── .gitignore
+├── LICENSE
 ├── pyproject.toml
 ├── README.md
 ├── PLAN.md
@@ -240,4 +245,4 @@ Files in the tree today. Virtualenv, caches, and `.env` are gitignored.
 
 ## License
 
-License: TBD (Milestone 0.5).
+MIT. See [LICENSE](LICENSE).
