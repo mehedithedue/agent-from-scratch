@@ -77,7 +77,7 @@ If the model is still requesting tools after `max_steps` calls (default 8), the 
 
 The loop works against `grok-4.7`. Tools are `calculate`, `list_directory`, and `read_file`. `calculate` evaluates arithmetic by walking an `ast` tree. The file tools resolve paths and refuse anything outside `--root`. `read_file` returns at most 20,000 characters and sets `truncated` when it cuts the file. Unknown tools, bad JSON, and exceptions from a handler come back as JSON `{"error": "..."}`, not as an `is_error` flag. There is no `get_time` tool, no per-tool timeout, and no dump of the raw HTTP request. `pytest` covers the calculator, the path check, and the loop with a scripted conversation. Those tests do not call the API.
 
-Milestone 0 (this loop) is in the tree. Dependencies are the xAI SDK and pytest. The next milestone is 0.5, repo hygiene. Nothing after the loop is in the package yet.
+Milestone 0 (this loop) is in the tree. Milestone 0.5 added the MIT license and GitHub Actions running `pytest` on push and on pull requests to `main`. Dependencies are the xAI SDK and pytest. The next milestone is 1, chunking. Nothing after the loop is in the package yet.
 
 The loop, the ast calculator, and stderr lines for each tool call exist. A second provider client, per-tool timeouts, and an `is_error` field on tool results do not. The second provider is milestone 16. Per-tool timeouts and an `is_error` field are not on the roadmap.
 
@@ -147,8 +147,8 @@ Detail, behavior lists, and the "done when" check for each row are in [PLAN.md](
 | # | Milestone | What it adds | Skills it shows | Status |
 | --- | --- | --- | --- | --- |
 | 0 | Tool loop | xAI adapter, `calculate` (ast), file tools inside `--root`, `max_steps`, JSON tool errors, offline tests | LLM tool calling, safe evaluation, testing | ✅ Done |
-| 0.5 | Repo hygiene | MIT LICENSE, GitHub Actions running `pytest` on push | CI | 🚧 Next |
-| 1 | Chunking | Fixed size, overlap, sentence-aware window, heading hierarchy with parent headings | Text processing, edge-case tests | ⬜ Planned |
+| 0.5 | Repo hygiene | MIT LICENSE, GitHub Actions running `pytest` on push | CI | ✅ Done |
+| 1 | Chunking | Fixed size, overlap, sentence-aware window, heading hierarchy with parent headings | Text processing, edge-case tests | 🚧 Next |
 | 2 | Embeddings | Local all-MiniLM-L6-v2 (384-d), cosine ranking, PCA figure saved to disk | Embeddings, vector similarity | ⬜ Planned |
 | 3 | Index and grounded answer | Synthetic handbook in `data/handbook/`, chunks persisted in **Postgres + pgvector (Docker)** with the embedding model and schema version recorded, top-k retrieval, answers only from retrieved excerpts with section citations, no model call when retrieval is empty. The answer is a validated **Pydantic** model (`answer`, `citations`, `abstained`) | RAG, PostgreSQL, pgvector, structured output | ⬜ Planned |
 | 4 | Metadata on each chunk | Section and subsection ids like `HR-06.02`, search labels and terms, hierarchy included in embedded text, idempotent reindex with no stale ids | Document modeling | ⬜ Planned |
