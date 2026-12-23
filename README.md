@@ -58,17 +58,17 @@ On the Claude Messages API the same idea is a `tool_use` block, a `tool_result` 
 ```mermaid
 sequenceDiagram
     participant User
-    participant Loop as Agent loop
+    participant AgentLoop as Agent loop
     participant API as xAI API
     participant Tool
-    User->>Loop: question
-    Loop->>API: messages and tool schemas
-    API-->>Loop: tool call with id
-    Loop->>Tool: run the named function
-    Tool-->>Loop: result string
-    Loop->>API: tool_result for that id
-    API-->>Loop: text, no tool calls
-    Loop-->>User: answer
+    User->>AgentLoop: question
+    AgentLoop->>API: messages and tool schemas
+    API-->>AgentLoop: tool call with id
+    AgentLoop->>Tool: run the named function
+    Tool-->>AgentLoop: result string
+    AgentLoop->>API: tool_result for that id
+    API-->>AgentLoop: text, no tool calls
+    AgentLoop-->>User: answer
 ```
 
 If the model is still requesting tools after `max_steps` calls (default 8), the loop returns `Stopped after N model calls without a final answer.`
