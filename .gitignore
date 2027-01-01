@@ -8,3 +8,11 @@ __pycache__/
 build/
 dist/
 .env
+
+# Course lecture artifacts
+course/**/.env
+course/**/chroma_db/
+course/**/qdrant_db/
+course/**/__pycache__/
+course/**/*.db
+course/**/*.sqlite
