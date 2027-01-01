@@ -1,0 +1,5 @@
+# MCP Server Framework
+fastmcp>=2.13,<3.0
+
+# Data validation
+pydantic>=2.0,<3.0
