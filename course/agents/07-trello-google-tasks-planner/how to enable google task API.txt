@@ -1,0 +1,6 @@
+1. Open the Google Cloud Console.
+2. Create a new project.
+3. Enable the Google Tasks API.
+4. Configure the OAuth Consent Screen in Google Auth Platform.
+5. Create an OAuth Client. Set the Application Type to Desktop App.
+6. Download the JSON file and rename it to credenials.json.
