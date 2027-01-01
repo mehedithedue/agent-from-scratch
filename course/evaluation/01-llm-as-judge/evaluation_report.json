@@ -1,0 +1,68 @@
+[
+    {
+        "id": "Q01",
+        "question": "What is the capital of Bangladesh?",
+        "reference": "Dhaka",
+        "actual": "The capital of Bangladesh is **Dhaka**.",
+        "relevance_score": 2,
+        "correctness_score": 2,
+        "reason": "The response directly answers the question and correctly identifies Dhaka as the capital of Bangladesh.",
+        "overall_score": 100.0,
+        "status": "PASS"
+    },
+    {
+        "id": "Q02",
+        "question": "What is 25 multiplied by 4?",
+        "reference": "100",
+        "actual": "25 multiplied by 4 is **100**.",
+        "relevance_score": 2,
+        "correctness_score": 2,
+        "reason": "The response directly answers the multiplication question and gives the correct result, 100.",
+        "overall_score": 100.0,
+        "status": "PASS"
+    },
+    {
+        "id": "Q03",
+        "question": "Which planet is known as the Red Planet?",
+        "reference": "Mars",
+        "actual": "Mars is known as the Red Planet.",
+        "relevance_score": 2,
+        "correctness_score": 2,
+        "reason": "The response directly answers the question and correctly identifies Mars as the Red Planet.",
+        "overall_score": 100.0,
+        "status": "PASS"
+    },
+    {
+        "id": "Q04",
+        "question": "What does HTTP status code 404 mean?",
+        "reference": "Resource not found",
+        "actual": "HTTP status code **404** means **“Not Found.”**\n\nIt indicates that the server was reached, but it could not find the requested resource — for example, a webpage, file, or API endpoint at that URL. Common causes include:\n\n- The URL is misspelled\n- The page was moved or deleted\n- The link is broken\n- The API route does not exist",
+        "relevance_score": 2,
+        "correctness_score": 2,
+        "reason": "The response directly answers that HTTP 404 means Not Found and correctly explains that the requested resource could not be found. Additional examples are relevant and not contradictory.",
+        "overall_score": 100.0,
+        "status": "PASS"
+    },
+    {
+        "id": "Q05",
+        "question": "Is Python a compiled or interpreted language?",
+        "reference": "Python is generally described as an interpreted language, although its implementation compiles source code into bytecode.",
+        "actual": "Python is **both, in a sense**, but it’s usually called an **interpreted language**.\n\n- **Python source code** (`.py`) is first **compiled** into **bytecode**.\n- That bytecode is then **interpreted/executed** by the Python virtual machine, such as **CPython**.\n- In CPython, this bytecode may be stored in `__pycache__` as `.pyc` files.\n\nSo the best answer is:\n\n> Python is typically considered an **interpreted language**, but its implementations usually **compile source code to bytecode before execution**.\n\nAlso, this depends on the Python implementation:\n- **CPython**: compiles to bytecode, then interprets it.\n- **PyPy**: uses a JIT compiler for performance.\n- **Cython/Nuitka**: can compile Python-like code to native binaries.",
+        "relevance_score": 2,
+        "correctness_score": 2,
+        "reason": "The response directly answers the question and matches the reference: Python is usually considered interpreted, while source code is compiled to bytecode before execution. The additional implementation details are correct and not contradictory.",
+        "overall_score": 100.0,
+        "status": "PASS"
+    },
+    {
+        "id": "Q06",
+        "question": "What is the boiling point of water at sea level in Celsius?",
+        "reference": "100 degrees Celsius",
+        "actual": "Water boils at **100°C** at sea level (under standard atmospheric pressure).",
+        "relevance_score": 2,
+        "correctness_score": 2,
+        "reason": "The response directly answers the question and correctly states that water boils at 100°C at sea level under standard atmospheric pressure.",
+        "overall_score": 100.0,
+        "status": "PASS"
+    }
+]
