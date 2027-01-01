@@ -1,0 +1,11 @@
+
+# LangChain Core and integrations
+langchain-core>=1.0.0
+langchain-text-splitters>=1.0.0
+langchain-openai>=1.0.0
+langchain-qdrant>=1.0.0
+
+# PDF, Vector Database and configuration
+pypdf>=5.0.0
+qdrant-client>=1.15.0
+python-dotenv>=1.0.0

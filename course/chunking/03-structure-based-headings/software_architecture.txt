@@ -1,0 +1,79 @@
+
+SOFTWARE ARCHITECTURE DOCUMENT
+Project: E-Commerce Platform
+
+1. System Overview
+
+The E-Commerce Platform is designed to support
+online product browsing, ordering, payment processing,
+and order tracking.
+
+The system follows a microservices architecture.
+Each service is independently deployable.
+
+2. System Architecture
+
+2.1 API Gateway
+
+The API Gateway acts as the single entry point
+for all client requests.
+
+It handles request routing, authentication,
+rate limiting, and request logging.
+
+2.2 User Service
+
+The User Service manages customer registration,
+login, profile management, and authentication.
+
+It uses PostgreSQL to store user information.
+
+2.3 Product Service
+
+The Product Service manages product information,
+categories, pricing, and inventory.
+
+It uses MongoDB for product data storage.
+
+2.4 Order Service
+
+The Order Service manages customer orders,
+order status, and order history.
+
+It communicates with the Payment Service
+to process payments.
+
+2.5 Payment Service
+
+The Payment Service handles payment processing
+and transaction verification.
+
+It integrates with external payment gateways.
+
+3. Database Design
+
+The platform uses different databases
+depending on service requirements.
+
+User Service uses PostgreSQL.
+
+Product Service uses MongoDB.
+
+Order Service uses PostgreSQL.
+
+4. Security
+
+All API requests must use HTTPS.
+
+JWT is used for user authentication.
+
+Role-based access control is implemented
+for administrative operations.
+
+5. Deployment
+
+The application is deployed using Docker containers.
+
+Each microservice runs independently.
+
+CI/CD pipelines automate testing and deployment.
